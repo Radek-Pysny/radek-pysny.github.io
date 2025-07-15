@@ -93,7 +93,7 @@ us to extract data using `parse` directive. Here is one of possible solutions:
 ```text
 filter @message ~= "operation finished"
 | parse @message /\(processing delay (?<processing_delay>.+)\)/
-| parse @message /entity_id=(?<client_id>\d+)\//
+| parse @message /entity_id=(?<client_id>\d+)/
 | sort @timestamp asc
 | fields @timestamp
 | limit 10000
@@ -123,7 +123,7 @@ To extract enough information out of those logs, one might use the following Log
 fields @timestamp, @message
 | filter @message like 'perf-tracing:'
 | parse @message "* [*] perf-tracing: * time_us: * *" as @logTime, @logLevel, @function, @time_us, @rest
-| stats count(*), min(@time_us) as min, average(@time_us) as average, pct(@time_us, 90) as perc_90, pct(@time_us, 95) as perc_95, pct(@time_us, 99) as perc_99, max(@time_us) as max
+| stats count(*), min(@time_us) as min, average(@time_us) as average, pct(@time_us, 95) as perc_95, max(@time_us) as max
 by bin(1m), @function
 ```
 
@@ -131,9 +131,29 @@ That query does the following steps:
  - include fields **timestamp** and **message** (aka whole log message),
  - filter those containing exact term `perf-tracing:`,
  - parse from message 5 parts (each part is represented by `*`) into variables **logTime**, **logLevel**, etc.,
- - calculate count of logs and statistical values of variable **time_us** (namely minimum, average 90-percentile,
-   95-percentile, 99-percentile, and maximum values),
+ - calculate count of logs and statistical values of variable **time_us** (namely minimum, average, 95-percentile,
+   and maximum values),
  - calculate statistics from 1-minute bins and bins by value of **function** variable. 
+
+
+#### Example 3
+
+A combination features used in the two previous examples is the following one:
+
+```text
+fields @timestamp, @message, @logStream, @log
+| filter @message ~= "StatefulRecoveryRequest failed: failed to init actor loop: failed to initialize match state from dao"
+| parse @message /entity_id=(?<client_id>\d+)/
+| sort @timestamp desc
+| stats count(*) by bin(1m), client_id
+| limit 1000
+```
+
+That query does the following steps:
+ - include all standard fields,
+ - filter logs with some longer text,
+ - parse from `entity_id=cid-123` the ID value (e.g. "cid-123") into **client_id** variable,
+ - calculate statistics from 1-minute bins and bins by value of **client_id** variable. 
 
 
 ---
